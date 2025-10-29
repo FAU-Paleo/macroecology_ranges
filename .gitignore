@@ -3,3 +3,4 @@ export/*
 .idea
 *.log
 tmp/
+data/IUCN/

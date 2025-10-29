@@ -1,10 +1,9 @@
 ################################################################################
 # Measuring geographic range from point occurrence data.
-################################################################################
 # Pinna nobilis from OBIS
 ################################################################################
 # One taxon
-setwd("/mnt/sky/Dropbox/Teaching/FAU/Macroecology/material/src/2_ranges/")
+setwd("/home/adam/Desktop/macroecology_ranges/")
 records <- read.csv("data/Pinna_nobilis.csv")
 
 # put on a world map
@@ -16,6 +15,7 @@ library(vegan)
 library(icosa)
 
 
+# some background to plot things on
 land <- fetch("NaturalEarth", "land")
 plot(land$geometry, col="gray", border=NA)
 
@@ -140,7 +140,10 @@ dis <- MSTDist(records$long, records$lat)
 # 4. Cell occupancy
 
 # create a grid
-hex <- hexagrid(deg=1, sf=TRUE)
+hex <- hexagrid(deg=2, sf=TRUE)
+
+## plot(hex)
+## points(records[, c("long", "lat")], pch=16)
 
 # faces of records
 records$cell <- locate(hex, records[, c("long", "lat")])
@@ -149,105 +152,10 @@ records$cell <- locate(hex, records[, c("long", "lat")])
 density <- table(records$cell)
 
 # visualizing this
-plot(land$geometry, col="#99999955", add=TRUE, xlim=c(-15, 40), ylim=c(25, 50))
+plot(land$geometry, col="#99999955", xlim=c(-15, 40), ylim=c(25, 50))
 plot(hex, names(density), border="white", reset=FALSE, add=TRUE, col="#aa000055")
 points(records$long, records$lat, pch=16)
 
 # as the proprtion of Earth's surface
 length(density)/length(hex)
 
-
-################################################################################
-# II. Ranges across mulitple taxa
-pbdb <- fetch("pbdb")
-
-# coarser resolution grid
-coarser <- hexagrid(deg=5, sf=TRUE)
-
-# omit empty genus names
-pbdb <- pbdb[pbdb$genus!="", ]
-
-# bivalves
-bivs <- pbdb[which(pbdb$class=="Bivalvia"),]
-
-# pleistocene bivalves
-pleis <- bivs[which(bivs$time_bin%in%c("Gelasian", "Calabrian","Chibanian", "Late Pleistocene")), ]
-
-# genera
-genera <- sort(unique(pleis$genus))
-occTab <- table(pleis$genus)
-
-# distribution of records
-hist(occTab)
-
-# in decreasing order
-dec <- sort(occTab, decreasing=TRUE)
-
-# all occurrences
-plot(land$geometry, col="gray", border=NA)
-points(pleis$lng, pleis$lat, col="red", pch=3)
-plot(coarser, add=TRUE, col=NA, border="gray70")
-
-########################################
-# a. Calculate cell occupancy
-
-# look up where occurrences are
-pleis$cell <- locate(coarser, pleis[,c("lng", "lat")])
-
-# records of a specific genus
-gen <- names(dec)[1] # highest number of records
-thisGenus <- pleis[which(pleis$genus==gen),c("lng", "lat", "cell") ]
-
-# and visualize
-plot(land$geometry, col="gray", border=NA)
-points(thisGenus$lng, thisGenus$lat, col="red", pch=3)
-plot(coarser, unique(thisGenus$cell),  col="#99000044", add=TRUE )
-
-# occupancy
-occupancy <- tapply(INDEX=pleis$genus, X=pleis$cell, function(x) length(unique(x)))
-
-########################################
-# b. Maximum great circle distance
-mgcd <- rep(NA, length(genera))
-names(mgcd) <- genera
-
-#iterate for all taxa
-for(i in 1:length(genera)){
-
-	# coordinates of the focal genus
-	thisGenus <- pleis[which(pleis$genus==(genera[i])),c("genus","lng", "lat") ]
-
-	# get rid of duplicate coordinates
-	thisGenus <- unique(thisGenus)
-	mgcd[i] <- GeoRange::GCD(thisGenus$lng, thisGenus$lat)
-
-	cat(i, "\r")
-	flush.console()
-
-}
-
-# histogram
-hist(mgcd, breaks=30)
-
-# histogram
-hist(occupancy, breaks=30)
-
-# add all of these to a genus table
-genusTab <- data.frame(
-	occupancy=occupancy,
-	mgcd=mgcd[names(occupancy)],
-	records=as.numeric(occTab[names(occupancy)])
-)
-
-# between range estimates
-# cap on MGCD!
-plot(genusTab$occupancy, genusTab$mgcd, xlab="Occupancy", ylab="MGCD")
-
-# very prominent correlation
-plot(genusTab$records, genusTab$occupancy)
-plot(genusTab$records, genusTab$mgcd)
-
-
-# occupancy better correlates with sampling!
-cor.test(genusTab$records, genusTab$mgcd, method="spearman")
-cor.test(genusTab$records, genusTab$occupancy, method="spearman")
