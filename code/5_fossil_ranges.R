@@ -130,10 +130,10 @@ taxa <- names(dec[1:20])
 taxa[1] <- "Macoma"
 
 # download taxa (takes really long)
-library(robis)
+# library(robis)
 # obisdat <- occurrence(scientificname=taxa)
-# saveRDS(obisdat, file="export/obisdat.rds")
-obisdat <- readRDS(file="export/obisdat.rds")
+# saveRDS(obisdat, file="data/obisdat.rds")
+obisdat <- readRDS(file="data/obisdat.rds")
 
 # just to make it easier to work with
 colnames(obisdat)[colnames(obisdat)=="decimalLongitude"] <- "long"
@@ -151,5 +151,5 @@ obisdat$cell <- icosa::locate(coarser, as.data.frame(obisdat[,c("long", "lat")])
 occupancy_obis <- tapply(INDEX=obisdat$genus, X=obisdat$cell, function(x) length(unique(x)))
 
 # how good is the match?
-plot(occupancy[taxa], occupancy_obis[taxa])
-cor.test(occupancy[taxa], occupancy_obis[taxa])
+plot(occupancy_pleis[taxa], occupancy_obis[taxa])
+cor.test(occupancy_pleis[taxa], occupancy_obis[taxa])
