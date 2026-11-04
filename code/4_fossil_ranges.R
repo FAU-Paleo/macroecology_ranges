@@ -5,7 +5,7 @@ setwd("/mnt/sky/Dropbox/Teaching/FAU/Macroecology/material/src/macroecology_rang
 # put on a world map
 library(chronosphere)
 library(sf)
-library(GeoRange)
+library(orange)
 library(geosphere)
 library(vegan)
 library(icosa)
@@ -42,12 +42,11 @@ dec <- sort(occTab, decreasing=TRUE)
 # all occurrences
 plot(land$geometry, col="gray", border=NA)
 points(pleis$lng, pleis$lat, col="red", pch=3)
-plot(coarser, add=TRUE, col=NA, border="gray70")
 
 ########################################
-# a. Calculate cell occupancy
+# a. Visualize one genus
 
-# look up where occurrences are
+# spatial binning
 pleis$cell <- locate(coarser, pleis[,c("lng", "lat")])
 
 # records of a specific genus
@@ -55,7 +54,7 @@ gen <- names(dec)[1] # highest number of records
 thisGenus <- pleis[which(pleis$genus==gen),c("lng", "lat", "cell") ]
 
 # and visualize
-plot(land$geometry, col="gray", border=NA)
+plot(land$geometry, col="gray", border=NA, main=paste0("occurrences of ", gen))
 points(thisGenus$lng, thisGenus$lat, col="red", pch=3)
 plot(coarser, unique(thisGenus$cell),  col="#99000044", add=TRUE )
 
@@ -63,10 +62,14 @@ plot(coarser, unique(thisGenus$cell),  col="#99000044", add=TRUE )
 occupancy_pleis <- tapply(INDEX=pleis$genus, X=pleis$cell, function(x) length(unique(x)))
 
 ########################################
-# b. Maximum great circle distance
+# Range calculation in orange
+########################################
+
+# manually repeated
 mgcd_pleis <- rep(NA, length(genera))
 names(mgcd_pleis) <- genera
 
+pdf("export/pleistocene_mgcd.pdf", width=16, height=8)
 #iterate for all taxa
 for(i in 1:length(genera)){
 
@@ -75,12 +78,23 @@ for(i in 1:length(genera)){
 
 	# get rid of duplicate coordinates
 	thisGenus <- unique(thisGenus)
-	mgcd_pleis[i] <- GeoRange::GCD(thisGenus$lng, thisGenus$lat)
+	plot(land$geometry, col="grey", border=NA, main=genera[i])
+	points(thisGenus[,c("lng", "lat")])
+	mgcd_pleis[i] <- orange::maxdist(thisGenus, long="lng", lat="lat", plot=TRUE)
 
 	cat(i, "\r")
 	flush.console()
 
 }
+dev.off()
+
+# occupancy
+occupancy_pleis_all <- orange::occupancy(pleis, s=coarser, long="lng", lat="lat", tax="genus")
+mstlength_pleis_all <- orange::mstlength(pleis,long="lng", lat="lat", tax="genus")
+mgcd_pleis_all <- orange::maxdist(pleis, long="lng", lat="lat", tax="genus")
+
+# compare
+plot(mgcd_pleis_all, mgcd_pleis)
 
 # histogram
 hist(mgcd_pleis, breaks=30)
@@ -90,8 +104,9 @@ hist(occupancy_pleis, breaks=30)
 
 # add all of these to a genus table
 genusTab <- data.frame(
-	occupancy=occupancy_pleis,
-	mgcd=mgcd_pleis[names(occupancy_pleis)],
+	occupancy=occupancy_pleis_all,
+	mgcd=mgcd_pleis_all[names(occupancy_pleis)],
+	mstlength=mstlength_pleis_all[names(occupancy_pleis)],
 	records=as.numeric(occTab[names(occupancy_pleis)])
 )
 

@@ -3,13 +3,13 @@
 # Pinna nobilis from OBIS
 ################################################################################
 # One taxon
-setwd("/home/adam/Desktop/macroecology_ranges/")
+setwd("/mnt/sky/Dropbox/Teaching/FAU/Macroecology/material/src/macroecology_ranges/")
 records <- read.csv("data/Pinna_nobilis.csv")
 
 # put on a world map
 library(chronosphere)
 library(sf)
-library(GeoRange)
+library(orange)
 library(geosphere)
 library(vegan)
 library(icosa)
@@ -37,7 +37,7 @@ distMat <- matrix(NA, ncol=nrow(records), nrow=nrow(records))
 # pairwise distances
 for(i in 1:nrow(records)){
 	for(j in i:nrow(records)){
-		distMat[i,j]<- distHaversine(
+		distMat[i,j]<- geosphere::distHaversine(
 			p1=c(records[i,"long"], records[i,"lat"]),
 			p2=c(records[j,"long"], records[j,"lat"]))
 	}
@@ -59,11 +59,11 @@ longest <- gcIntermediate(
 # show
 lines(longest, col="red", lwd=2)
 
-# In georange
-GeoRange::GCD(records$long, records$lat)
+# In orange
+res <- orange::maxdist(records,long="long", lat="lat", full=TRUE)
 
 ########################################----------------------------------------
-# B. Convex hull area
+# B. Convex hull area - recommended only for regional cases!
 # Calculate convex hull
 hullIndex <- chull(records$long, records$lat)
 
@@ -89,12 +89,7 @@ st_area(poly)
 st_crs(poly) <- "WGS84"
 st_area(poly)
 
-# in GeoRange
-CHullArea(records$long, records$lat) # coordinate space
-CHullAreaEarth(records$long, records$lat) #in real life
-
 # Multiple issues!!
-# e.g.: ore accurate depiction:
 # calculate great circle arcs in between!
 
 # first coordinates
@@ -133,8 +128,9 @@ for(i in 1:length(stre$kid)){
 sum(stre$dist)
 
 
-# GeoRange
-dis <- MSTDist(records$long, records$lat)
+# orange
+dis <- orange::mstlength(records,long="long", lat="lat", full=TRUE)
+dis$estimate
 
 ########################################----------------------------------------
 # 4. Cell occupancy
@@ -159,3 +155,9 @@ points(records$long, records$lat, pch=16)
 # as the proprtion of Earth's surface
 length(density)/length(hex)
 
+# number of cells
+orange::occupancy(records,long="long", lat="lat", full=TRUE, s=hex)
+
+# proportion of cells
+occ<- orange::occupancy(records,long="long", lat="lat", full=TRUE, s=hex, prop="global")
+occ$estimate
